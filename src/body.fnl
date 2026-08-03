@@ -33,8 +33,8 @@
         ny (. j :neck :y)]
     (trail ts)
     (col pal.card)
-    (seg 13 20 (. j :hips :x) (. j :hips :y) 1.0)
-    (seg 141 20 (. j :hips :x) (. j :hips :y) 1.0)
+    (seg 13 32 (. j :hips :x) (. j :hips :y) 1.0)
+    (seg 141 32 (. j :hips :x) (. j :hips :y) 1.0)
     (col pal.card)
     (love.graphics.rectangle "fill" 28 95 98 7)
     (col pal.ink)
@@ -68,4 +68,27 @@
     (shoe (. j :l-foot :x) (. j :l-foot :y))
     (shoe (. j :r-foot :x) (. j :r-foot :y))))
 
-{:draw draw}
+(fn crowd [opts]
+  (let [phase (or (and opts opts.phase) 0.0)
+        roar (or (and opts opts.roar) 0.0)
+        app (or (and opts opts.app) 0.0)
+        miss (or (and opts opts.miss) 0.0)
+        hype (or (and opts opts.hype) 0.0)
+        t (love.timer.getTime)]
+    (for [i 1 15]
+      (let [x (+ 17.0 (* (- i 1) 8.4))
+            pop (let [ps (math.sin (* phase 2.0 math.pi))]
+                  (* ps ps))
+            bob (* (math.sin (+ (* t 2.0) (* i 1.3))) 1.2)
+            jump (if (> app 0.0) (* app 4.0) 0.0)
+            slump (if (> miss 0.0) (* miss 2.5) 0.0)
+            y (- (+ 26.0 bob jump slump) (* pop 1.5))
+            arm (or (> roar 0.0) (> hype 55.0))]
+        (when (and arm (= (% i 3) 0))
+          (col pal.ink)
+          (love.graphics.setLineWidth 1.0)
+          (love.graphics.line x (- y 4.0) x (- y 1.0)))
+        (col (if (> roar 0.0) pal.active pal.muted))
+        (love.graphics.circle "fill" x y 2.0)))))
+
+{:draw draw :crowd crowd}
