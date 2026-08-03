@@ -1,0 +1,38 @@
+# BREAK-8 — Virtual Breakdance Platform Spec (HaxeFlixel Edition)
+
+## Thesis
+BREAK-8 is a retro-glowing game console and choreographic routine simulator specialized in portraying the kinetic energy, style, and flow of breakdancing powermoves. It is built using **HaxeFlixel**, compiling to HTML5, and runs a procedural skeletal animation system on a chunky pixelated grid.
+
+## 1. Specifications of the BREAK-8 Console
+
+| Parameter | Specification | Purpose |
+|---|---|---|
+| **Viewport** | 256x256 pixels | Retro, low-resolution console workbench layout |
+| **Upscaling** | 640x640 window | Crisp, nearest-neighbor upscaled display |
+| **Colors** | Josef Albers Warm Pantone | Artistic, light-theme color-interaction relationships |
+| **Control Input** | Arrow Keys + Z (Action 1) + X (Action 2) | Rhythmic timing and balance controls |
+| **Frame Rate** | 60 FPS | Fluid, close-to-metal math & skeletal rendering |
+| **Audio Synthesizer**| OpenFL SampleDataEvent | Real-time procedural PCM drum sweeps (120 BPM) |
+
+## 2. Color System (Josef Albers Interaction)
+Our colors are defined as strict hex tokens from Josef Albers' *Interaction of Color*:
+- **Background (Warm Paper):** `0xFFF6F5ED`
+- **Muted Card Surface / Cardboard:** `0xFFE2DEC9`
+- **Active Card (Cadmium Yellow):** `0xFFECC844`
+- **Deep Cobalt Blue (Beat Tracker Target):** `0xFF2243B6`
+- **Terracotta Orange-Red (Notes/Crash):** `0xFFD25238`
+- **Charcoal/Asphalt (Lines & Text):** `0xFF2D2C28`
+
+## 3. Procedural Skeleton Kinematics (Haxe)
+The dancer's limbs and joints are calculated dynamically at 60 FPS using trigonometric coordinate projections from a core body state machine:
+- **Idle (Breathing):** Gentle sine-wave hip oscillations with vertical balance.
+- **Windmill:** Rotational spin around the Z-axis, legs open in wide V-shape, hips rolling on cardboard.
+- **Thomas Flare:** Circular elliptical swing of hips, legs kicking in offset phases, hands alternating ground contacts.
+- **Headspin:** Head fixed on cardboard, torso vertical, legs rotating on Y-axis.
+- **Freeze (Stab):** Torso leaned at 45 degrees, left arm supporting body weight, legs folded.
+- **Crash State:** Fall to the ground with gravity acceleration, disabling input.
+
+## 4. Rhythm and Routine System
+- **Routine Deck (Right):** A card list showing available powermoves. Players use Up/Down arrows to select the active card, triggering transitions.
+- **Beat Tracker (Bottom):** Scrolling notes generated at 120 BPM from right-to-left. Players must hit action keys (Z to spin/torque, X to freeze/stab, or change active routine card) in alignment with the blue target indicator at `x = 40`.
+- **Feedback & Multipliers:** Ratings ("PERFECT", "GOOD", "OK", "MISS") are displayed in real-time. Successful hits on-beat increase the score combo multiplier and restore balance. Misses decay balance towards a `CRASH`.

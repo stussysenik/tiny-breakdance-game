@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BREAK-8 — Breakdance Virtual Console</title>
+  </head>
+  <body>
+    <main id="app">
+      <!-- 60% Width Work Area: Screen and Debugger -->
+      <section id="work-area">
+        <header class="section-header">
+          <span class="pt">Console</span>
+        </header>
+        <div id="screen-container">
+          <canvas id="console-screen" width="128" height="128"></canvas>
+        </div>
+        <div id="debugger-panel">
+          <header class="panel-header">
+            <span class="pt">Kinematics</span>
+          </header>
+          <div class="debug-grid">
+            <div class="debug-row">
+              <span class="pk">Velocity</span>
+              <span class="pv" id="val-vel">0°/s</span>
+            </div>
+            <div class="debug-row">
+              <span class="pk">Torso</span>
+              <span class="pv" id="val-ang">0°</span>
+            </div>
+            <div class="debug-row">
+              <span class="pk">Balance</span>
+              <span class="pv" id="val-bal">100%</span>
+            </div>
+            <div class="debug-row">
+              <span class="pk">State</span>
+              <span class="pv" id="val-joint">Idle</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 30% Width Editor Column -->
+      <section id="editor-column">
+        <header class="section-header">
+          <span class="pt">Routine</span>
+        </header>
+        <div id="routine-deck">
+          <div class="move-card active" data-move="idle">
+            <span class="move-name">Idle</span>
+          </div>
+          <div class="move-card" data-move="windmill">
+            <span class="move-name">Windmill</span>
+          </div>
+          <div class="move-card" data-move="flare">
+            <span class="move-name">Flare</span>
+          </div>
+          <div class="move-card" data-move="headspin">
+            <span class="move-name">Headspin</span>
+          </div>
+          <div class="move-card" data-move="freeze">
+            <span class="move-name">Freeze</span>
+          </div>
+        </div>
+        <div id="move-controls">
+          <button id="btn-play" class="cmd-btn">Play</button>
+          <button id="btn-reset" class="cmd-btn">Reset</button>
+        </div>
+      </section>
+
+      <!-- 10% Height Rhythm Tracker at bottom -->
+      <section id="rhythm-tracker">
+        <div id="rhythm-bar">
+          <div id="beat-indicator"></div>
+          <!-- Scrolling beats will be appended here -->
+        </div>
+        <div id="status-bar">
+          <span id="txt-status" class="status-msg">READY</span>
+          <span id="txt-score" class="status-msg">0</span>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

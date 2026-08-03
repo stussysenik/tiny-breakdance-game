@@ -1,0 +1,1 @@
+This folder contains static assets (images, sounds, fonts) for the BREAK-8 HaxeFlixel game.

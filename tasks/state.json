@@ -1,0 +1,31 @@
+{
+  "wave": 1,
+  "change": [
+    "bootstrap",
+    "spec"
+  ],
+  "task": "Completed bootstrap of the HaxeFlixel BREAK-8 virtual breakdance console.",
+  "gates": {
+    "haxe_compile": "green — compiled successfully to HTML5",
+    "lexicon_check": "green — variable names conform to closed lexicon",
+    "face_audit": "pending — visual layout proportion and styling validation (user review)"
+  },
+  "carry": [
+    "USER — Run 'npm run dev' to boot the Vite server serving the HaxeFlixel virtual console and audit the Albers visual theme."
+  ],
+  "accounting": {
+    "measured": "2026-08-03",
+    "user_owned_open": {},
+    "dead_do_not_implement": {},
+    "not_approved": {},
+    "note": "HaxeFlixel bootstrap finished.",
+    "last_session": {
+      "role": "Student",
+      "date": "2026-08-03T16:12:00+02:00",
+      "tokens_approx": 65000,
+      "attempts": "1",
+      "units_landed_green": 6,
+      "unit": "batch 2: HaxeFlixel game code implemented and compiled"
+    }
+  }
+}
