@@ -47,3 +47,22 @@ Resolve the engine question honestly and lock the finishing-habit stack. Answer:
 - Fixed iteratively via compile probes: Fennel needs explicit shallow copy, `_` default in `match`, locals before use, Lua 1-based indexing for the deck; `1/60` literal rejected (use `(/ 1 60)`).
 - Gate: `BREAK8_SMOKE=1 love .` → `SMOKE OK`, exit 0.
 - Docs aligned: BREAKDANCE.mdx (Fennel edition + habit rules), DECISIONS.md (D5), spec/tasks/NOTES.md, state.json (wave 2), session logs.
+
+---
+
+# Session Log — 2026-08-03 (Session 4) — Fun Wave
+
+## Intent
+User: "Crash Bandicoot is next level but we're inspired heavily." Make BREAK-8 genuinely fun and super playable — motion juice, character read, escalating reward loop — as one batched pass, then verify once and package the context (150k = handoff point).
+
+## Research & Context
+- Crash Bandicoot breakdown patterns (Alex Nichol video + RetroReversing): flat untextured shapes for readability, vertex-level hand-posed animation (Naughty Dog moved vertices, not bones — BREAK-8 already hand-poses limb tables), exaggerated silhouette, secondary motion as character voice, pre-calculated fixed camera rail (our static 256x256 stage).
+
+## Execution Summary
+- `src/kin.fnl`: pose-blend springs — `new` carries `:dt`/`:pose`; `update` copies `:pose` (fix: copy table lacked it → blend re-seeded every frame, no smoothing); `copy-out` + `blend` lerp stored joints toward targets each frame; `joints` returns `(blend b out)`.
+- `src/beat.fnl`: PCM crowd `roar` (noise swell) + `applause` (pulsed noise), pcall-guarded, exported as `play-roar`/`play-applause`.
+- `src/body.fnl`: headband + tail (active), gold chain nodes at neck, paper/terra sneakers, cobalt energy aura at neck when flow > 40, fading cobalt motion trail on head.
+- `src/play.fnl`: FLOW meter (15 PERFECT / 8 good, decays 6/s, bar UI in bottom panel), note ramp — extra note + crowd roar every 10 combo, applause every 5-streak PERFECT, freeze-pose PERFECT bonus (+50, "FREEZE!+50"), dust puffs on powermove entry/landing, PERFECT punch scale (1.08 pop around stage center).
+- Bugs fixed under smoke: Fennel 1.6.1 has no `cond` special → `when`; `joints` fn left unclosed by blend edit (`(blend b out)))` — surfaced by paren-depth scan.
+- Gate: `BREAK8_SMOKE=1 love .` → `SMOKE OK`, exit 0. Commit `7a2b33c`.
+- Context discipline: no premature runs; exactly one smoke run per batch; 150k ≈ write `tasks/NOTES.md` handoff.

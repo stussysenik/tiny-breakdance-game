@@ -8,24 +8,26 @@
   "gates": {
     "fennel_smoke": "green — BREAK8_SMOKE=1 love . prints SMOKE OK, exit 0",
     "lexicon_check": "green — module names follow the closed lexicon (kin, beat, body, play, palette)",
+    "fun_wave": "green — pose springs, crowd roar/applause PCM, character read, FLOW/ramp/punch/dust in; smoke green, commit 7a2b33c",
     "face_audit": "pending — visual layout proportion and styling validation (user runs 'love .')"
   },
   "carry": [
-    "USER — Run 'love .' to play BREAK-8 and audit the Albers light theme, rhythm feel, and windmill/flare/freeze kinematics."
+    "USER — Run 'love .' to play BREAK-8 and audit the Albers light theme, rhythm feel, windmill/flare/freeze kinematics, and the new character/juice layer (headband, chain, sneakers, trail, dust, punch).",
+    "USER — If context nears 150k, agent writes handoff to tasks/NOTES.md before ending."
   ],
   "accounting": {
     "measured": "2026-08-03",
     "user_owned_open": {},
     "dead_do_not_implement": {},
     "not_approved": {},
-    "note": "Fennel + LÖVE2D pivot finished; smoke green.",
+    "note": "Fun wave (D6) landed; smoke green; face_audit is the only pending gate.",
     "last_session": {
       "role": "Student",
-      "date": "2026-08-03T16:12:00+02:00",
-      "tokens_approx": 90000,
-      "attempts": "1",
-      "units_landed_green": 7,
-      "unit": "batch 3: Fennel port of BREAK-8 (kin, beat, body, play) with smoke gate green"
+      "date": "2026-08-03T18:40:00+02:00",
+      "tokens_approx": 135000,
+      "attempts": "2",
+      "units_landed_green": 8,
+      "unit": "batch 4: fun wave — springs, crowd audio, character read, FLOW loop (commit 7a2b33c)"
     }
   }
 }
