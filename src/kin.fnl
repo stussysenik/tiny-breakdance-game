@@ -13,7 +13,9 @@
    :torso-angle -90.0
    :balance 100.0
    :phase 0.0
-   :hips {:x 77.0 :y 70.0}})
+   :hips {:x 77.0 :y 70.0}
+   :dt (/ 1 60)
+   :pose nil})
 
 (fn update [b dt target z? x? dir]
   (local b {:state b.state
@@ -21,7 +23,9 @@
             :torso-angle b.torso-angle
             :balance b.balance
             :phase b.phase
+            :pose b.pose
             :hips {:x b.hips.x :y b.hips.y}})
+  (set b.dt dt)
   (set b.phase (+ b.phase dt))
   (when (not= b.state "crash")
     (if (and x? (not= b.state "freeze"))
@@ -193,6 +197,20 @@
      :r-knee [(/ (+ c.rhx rfx) 2.0) 94.0]
      :r-foot [rfx 95.0]}))
 
+(fn copy-out [out]
+  (collect [k j (pairs out)]
+    (values k (joint j.name j.x j.y))))
+
+(fn blend [b out]
+  (let [pose (or b.pose (copy-out out))
+        k (math.min 1.0 (* 8.0 (or b.dt (/ 1 60))))]
+    (set b.pose pose)
+    (each [name target (pairs out)]
+      (let [p (. pose name)]
+        (set p.x (+ p.x (* (- target.x p.x) k)))
+        (set p.y (+ p.y (* (- target.y p.y) k)))))
+    pose))
+
 (fn joints [b]
   (let [r (rad b.torso-angle)
         cr (cos r) sr (sin r)
@@ -230,6 +248,6 @@
         (tset out k (joint k (. limb 1) (. limb 2)))))
     (when (= b.state "crash")
       (tset out :head (joint :head out.head.x 94.0)))
-    out))
+    (blend b out)))
 
 {:new new :update update :joints joints}

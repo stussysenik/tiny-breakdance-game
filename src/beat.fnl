@@ -20,6 +20,20 @@
                 (let [vol (^ (- 1.0 (/ t 0.10)) 2.0)]
                   (* (- (* (love.math.random) 2.0) 1.0) vol 0.35)))))
 
+(fn make-roar []
+  (make-sound 44100
+              (fn [t]
+                (let [vol (* (math.min 1.0 (* t 2.5))
+                             (math.max 0.0 (- 1.0 (* t 1.2))))]
+                  (* (- (* (love.math.random) 2.0) 1.0) vol 0.28)))))
+
+(fn make-applause []
+  (make-sound 30870
+              (fn [t]
+                (let [env (math.max 0.0 (- 1.0 (/ t 0.7)))
+                      pulse (if (> (love.math.random) 0.8) 1.0 0.06)]
+                  (* (* (- (* (love.math.random) 2.0) 1.0) 0.4) pulse env)))))
+
 (fn new [bpm]
   (let [be {:bpm bpm
             :interval (/ 60.0 bpm)
@@ -27,11 +41,17 @@
             :count 0
             :on-beat nil
             :kick nil
-            :snare nil}
+            :snare nil
+            :roar nil
+            :applause nil}
         (ok-kick kick) (pcall make-kick)
-        (ok-snare snare) (pcall make-snare)]
+        (ok-snare snare) (pcall make-snare)
+        (ok-roar roar) (pcall make-roar)
+        (ok-applause applause) (pcall make-applause)]
     (tset be :kick (and ok-kick kick))
     (tset be :snare (and ok-snare snare))
+    (tset be :roar (and ok-roar roar))
+    (tset be :applause (and ok-applause applause))
     be))
 
 (fn play-kick [be]
@@ -43,6 +63,16 @@
   (when be.snare
     (be.snare:stop)
     (be.snare:play)))
+
+(fn play-roar [be]
+  (when be.roar
+    (be.roar:stop)
+    (be.roar:play)))
+
+(fn play-applause [be]
+  (when be.applause
+    (be.applause:stop)
+    (be.applause:play)))
 
 (fn update [be dt]
   (set be.tick (+ be.tick dt))
@@ -64,4 +94,5 @@
         (<= a 0.22) "OK"
         "MISS")))
 
-{:new new :update update :rate-tap rate-tap}
+{:new new :update update :rate-tap rate-tap
+ :play-roar play-roar :play-applause play-applause}

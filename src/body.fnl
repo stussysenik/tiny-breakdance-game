@@ -1,6 +1,7 @@
 (local pal (require :src.palette))
 
 (fn col [c] (love.graphics.setColor (unpack c)))
+(fn col-a [c a] (love.graphics.setColor (. c 1) (. c 2) (. c 3) a))
 
 (fn seg [x1 y1 x2 y2 w]
   (love.graphics.setLineWidth w)
@@ -8,28 +9,63 @@
 
 (fn node [x y r] (love.graphics.circle "fill" x y r))
 
-(fn draw [j]
-  (col pal.card)
-  (seg 13 20 (. j :hips :x) (. j :hips :y) 1.0)
-  (seg 141 20 (. j :hips :x) (. j :hips :y) 1.0)
-  (col pal.card)
-  (love.graphics.rectangle "fill" 28 95 98 7)
+(fn shoe [x y]
+  (col pal.paper)
+  (love.graphics.rectangle "fill" (- x 2.0) (- y 1.2) 4.0 2.4)
+  (col pal.terra)
+  (love.graphics.rectangle "fill" (- x 2.0) (- y 0.4) 4.0 1.2)
   (col pal.ink)
-  (love.graphics.rectangle "line" 28 95 98 7)
-  (col pal.ink)
-  (seg (. j :hips :x) (. j :hips :y) (. j :neck :x) (. j :neck :y) 2.0)
-  (love.graphics.circle "fill" (. j :head :x) (. j :head :y) 3.5)
-  (seg (. j :l-shoulder :x) (. j :l-shoulder :y) (. j :l-elbow :x) (. j :l-elbow :y) 1.0)
-  (seg (. j :l-elbow :x) (. j :l-elbow :y) (. j :l-hand :x) (. j :l-hand :y) 1.0)
-  (seg (. j :r-shoulder :x) (. j :r-shoulder :y) (. j :r-elbow :x) (. j :r-elbow :y) 1.0)
-  (seg (. j :r-elbow :x) (. j :r-elbow :y) (. j :r-hand :x) (. j :r-hand :y) 1.0)
-  (seg (. j :l-hip :x) (. j :l-hip :y) (. j :l-knee :x) (. j :l-knee :y) 2.0)
-  (seg (. j :l-knee :x) (. j :l-knee :y) (. j :l-foot :x) (. j :l-foot :y) 2.0)
-  (seg (. j :r-hip :x) (. j :r-hip :y) (. j :r-knee :x) (. j :r-knee :y) 2.0)
-  (seg (. j :r-knee :x) (. j :r-knee :y) (. j :r-foot :x) (. j :r-foot :y) 2.0)
-  (node (. j :l-hand :x) (. j :l-hand :y) 1.2)
-  (node (. j :r-hand :x) (. j :r-hand :y) 1.2)
-  (node (. j :l-foot :x) (. j :l-foot :y) 1.5)
-  (node (. j :r-foot :x) (. j :r-foot :y) 1.5))
+  (love.graphics.setLineWidth 1.0)
+  (love.graphics.rectangle "line" (- x 2.0) (- y 1.2) 4.0 2.4))
+
+(fn trail [ts]
+  (let [n (length ts)]
+    (each [i t (ipairs ts)]
+      (col-a pal.cobalt (* 0.45 (/ i n)))
+      (love.graphics.circle "fill" t.x t.y (* 1.2 (- 1.2 (* 0.6 (/ i n))))))))
+
+(fn draw [j opts]
+  (let [flow (or (and opts opts.flow) 0.0)
+        ts (or (and opts opts.trail) [])
+        hx (. j :head :x)
+        hy (. j :head :y)
+        nx (. j :neck :x)
+        ny (. j :neck :y)]
+    (trail ts)
+    (col pal.card)
+    (seg 13 20 (. j :hips :x) (. j :hips :y) 1.0)
+    (seg 141 20 (. j :hips :x) (. j :hips :y) 1.0)
+    (col pal.card)
+    (love.graphics.rectangle "fill" 28 95 98 7)
+    (col pal.ink)
+    (love.graphics.rectangle "line" 28 95 98 7)
+    (col pal.ink)
+    (seg (. j :hips :x) (. j :hips :y) nx ny 2.0)
+    (when (> flow 40.0)
+      (col-a pal.cobalt (* 0.45 (- 1.0 (/ flow 200.0))))
+      (love.graphics.circle "fill" nx ny (+ 4.0 (* (math.sin (* (love.timer.getTime) 10.0)) 1.0))))
+    (col pal.active)
+    (node (+ nx 2.0) (+ ny 3.5) 1.0)
+    (node (+ nx 3.0) (+ ny 6.0) 0.9)
+    (col pal.ink)
+    (love.graphics.circle "fill" hx hy 3.5)
+    (col pal.active)
+    (love.graphics.rectangle "fill" (- hx 3.5) (- hy 2.2) 7.0 1.6)
+    (love.graphics.rectangle "fill" (+ hx 3.0) (- hy 1.0) 1.6 3.0)
+    (col pal.ink)
+    (love.graphics.setLineWidth 1.0)
+    (love.graphics.circle "line" hx hy 3.5)
+    (seg (. j :l-shoulder :x) (. j :l-shoulder :y) (. j :l-elbow :x) (. j :l-elbow :y) 1.0)
+    (seg (. j :l-elbow :x) (. j :l-elbow :y) (. j :l-hand :x) (. j :l-hand :y) 1.0)
+    (seg (. j :r-shoulder :x) (. j :r-shoulder :y) (. j :r-elbow :x) (. j :r-elbow :y) 1.0)
+    (seg (. j :r-elbow :x) (. j :r-elbow :y) (. j :r-hand :x) (. j :r-hand :y) 1.0)
+    (seg (. j :l-hip :x) (. j :l-hip :y) (. j :l-knee :x) (. j :l-knee :y) 2.0)
+    (seg (. j :l-knee :x) (. j :l-knee :y) (. j :l-foot :x) (. j :l-foot :y) 2.0)
+    (seg (. j :r-hip :x) (. j :r-hip :y) (. j :r-knee :x) (. j :r-knee :y) 2.0)
+    (seg (. j :r-knee :x) (. j :r-knee :y) (. j :r-foot :x) (. j :r-foot :y) 2.0)
+    (node (. j :l-hand :x) (. j :l-hand :y) 1.2)
+    (node (. j :r-hand :x) (. j :r-hand :y) 1.2)
+    (shoe (. j :l-foot :x) (. j :l-foot :y))
+    (shoe (. j :r-foot :x) (. j :r-foot :y))))
 
 {:draw draw}
