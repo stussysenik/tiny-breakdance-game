@@ -1,31 +1,31 @@
 {
-  "wave": 1,
+  "wave": 2,
   "change": [
     "bootstrap",
     "spec"
   ],
-  "task": "Completed bootstrap of the HaxeFlixel BREAK-8 virtual breakdance console.",
+  "task": "Engine pivot to Fennel + LÖVE2D. Full port of the BREAK-8 virtual console: kinematics, beat engine, renderer, and play state in src/*.fnl. HaxeFlixel prototype preserved on branch haxe-flixel.",
   "gates": {
-    "haxe_compile": "green — compiled successfully to HTML5",
-    "lexicon_check": "green — variable names conform to closed lexicon",
-    "face_audit": "pending — visual layout proportion and styling validation (user review)"
+    "fennel_smoke": "green — BREAK8_SMOKE=1 love . prints SMOKE OK, exit 0",
+    "lexicon_check": "green — module names follow the closed lexicon (kin, beat, body, play, palette)",
+    "face_audit": "pending — visual layout proportion and styling validation (user runs 'love .')"
   },
   "carry": [
-    "USER — Run 'npm run dev' to boot the Vite server serving the HaxeFlixel virtual console and audit the Albers visual theme."
+    "USER — Run 'love .' to play BREAK-8 and audit the Albers light theme, rhythm feel, and windmill/flare/freeze kinematics."
   ],
   "accounting": {
     "measured": "2026-08-03",
     "user_owned_open": {},
     "dead_do_not_implement": {},
     "not_approved": {},
-    "note": "HaxeFlixel bootstrap finished.",
+    "note": "Fennel + LÖVE2D pivot finished; smoke green.",
     "last_session": {
       "role": "Student",
       "date": "2026-08-03T16:12:00+02:00",
-      "tokens_approx": 65000,
+      "tokens_approx": 90000,
       "attempts": "1",
-      "units_landed_green": 6,
-      "unit": "batch 2: HaxeFlixel game code implemented and compiled"
+      "units_landed_green": 7,
+      "unit": "batch 3: Fennel port of BREAK-8 (kin, beat, body, play) with smoke gate green"
     }
   }
 }

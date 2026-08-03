@@ -12,5 +12,12 @@
     "tool": "write_to_file / run_command",
     "rationale": "Integrate HaxeFlixel engine, build B-boy kinematics, synthesise PCM audio, structure Albers design tokens, and integrate build toolchain with Vite.",
     "result_code": 0
+  },
+  {
+    "timestamp": "2026-08-03T17:45:00+02:00",
+    "intent": "Pivot engine to Fennel + LÖVE2D and port BREAK-8",
+    "tool": "bash / write / edit / webfetch",
+    "rationale": "User goal is a finishing habit with the Lisp they love. Branch the Haxe prototype (haxe-flixel), vendor fennel.lua 1.6.1, port kin/beat/body/play/palette to .fnl, remove web tooling, gate via BREAK8_SMOKE=1 love . -> SMOKE OK.",
+    "result_code": 0
   }
 ]

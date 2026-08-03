@@ -1,38 +1,64 @@
-# BREAK-8 — Virtual Breakdance Platform Spec (HaxeFlixel Edition)
+# BREAK-8 — Virtual Breakdance Platform Spec (Fennel + LÖVE2D Edition)
 
 ## Thesis
-BREAK-8 is a retro-glowing game console and choreographic routine simulator specialized in portraying the kinetic energy, style, and flow of breakdancing powermoves. It is built using **HaxeFlixel**, compiling to HTML5, and runs a procedural skeletal animation system on a chunky pixelated grid.
+BREAK-8 is a retro-glowing game console and choreographic routine simulator specialized in portraying the kinetic energy, style, and flow of breakdancing powermoves. It is written in **Fennel** (a Lisp compiling to Lua), running natively on **LÖVE2D**, and renders a procedural skeletal animation system on a chunky pixel grid. Distribution-first desktop (itch.io); mobile later via the LÖVE community builds.
 
 ## 1. Specifications of the BREAK-8 Console
 
 | Parameter | Specification | Purpose |
 |---|---|---|
+| **Engine** | LÖVE2D 11.5 + Fennel 1.6.1 (vendored `fennel.lua`) | Zero-install toolchain: `love .` and go |
+| **Language** | Fennel (Lisp → Lua), modules in `src/*.fnl` | Lisp semantics with Lua transparency |
 | **Viewport** | 256x256 pixels | Retro, low-resolution console workbench layout |
-| **Upscaling** | 640x640 window | Crisp, nearest-neighbor upscaled display |
-| **Colors** | Josef Albers Warm Pantone | Artistic, light-theme color-interaction relationships |
-| **Control Input** | Arrow Keys + Z (Action 1) + X (Action 2) | Rhythmic timing and balance controls |
+| **Upscaling** | 640x640 window (2.5x, `love.graphics.scale`) | Crisp nearest-neighbor display |
+| **Colors** | Josef Albers Warm Pantone (`src/palette.fnl`) | Artistic, light-theme color-interaction relationships |
+| **Control Input** | Arrow Keys + Z (torque) + X (freeze) + R (reset) | Rhythmic timing and balance controls |
 | **Frame Rate** | 60 FPS | Fluid, close-to-metal math & skeletal rendering |
-| **Audio Synthesizer**| OpenFL SampleDataEvent | Real-time procedural PCM drum sweeps (120 BPM) |
+| **Audio Synthesizer** | `love.sound.newSoundData` PCM buffers | Real-time procedural kick/snare sweeps at 120 BPM |
 
 ## 2. Color System (Josef Albers Interaction)
-Our colors are defined as strict hex tokens from Josef Albers' *Interaction of Color*:
-- **Background (Warm Paper):** `0xFFF6F5ED`
-- **Muted Card Surface / Cardboard:** `0xFFE2DEC9`
-- **Active Card (Cadmium Yellow):** `0xFFECC844`
-- **Deep Cobalt Blue (Beat Tracker Target):** `0xFF2243B6`
-- **Terracotta Orange-Red (Notes/Crash):** `0xFFD25238`
-- **Charcoal/Asphalt (Lines & Text):** `0xFF2D2C28`
+Defined as float RGB tokens in `src/palette.fnl` from Albers' *Interaction of Color*:
+- **Background (Warm Paper):** `#F6F5ED` — `[0.965 0.961 0.929]`
+- **Muted Card Surface / Cardboard:** `#E5DEC3` — `[0.898 0.871 0.765]`
+- **Active Card (Cadmium Yellow):** `#ECC844` — `[0.925 0.784 0.267]`
+- **Deep Cobalt Blue (Beat Tracker Target):** `#2243B6` — `[0.133 0.263 0.714]`
+- **Terracotta Orange-Red (Notes/Crash):** `#D25238` — `[0.824 0.322 0.220]`
+- **Charcoal/Asphalt (Lines & Text):** `#2D2C28` — `[0.176 0.173 0.157]`
 
-## 3. Procedural Skeleton Kinematics (Haxe)
-The dancer's limbs and joints are calculated dynamically at 60 FPS using trigonometric coordinate projections from a core body state machine:
-- **Idle (Breathing):** Gentle sine-wave hip oscillations with vertical balance.
-- **Windmill:** Rotational spin around the Z-axis, legs open in wide V-shape, hips rolling on cardboard.
+## 3. Module Map (the 3-file habit skeleton)
+| File | Responsibility |
+|---|---|
+| `conf.lua` | Window/config (LÖVE reads real Lua here) |
+| `main.lua` | Bootstrap: load `fennel.lua`, install `.fnl` searcher, `require("game")` |
+| `game.fnl` | Love callbacks (`load`/`update`/`draw`/`keypressed`), smoke mode via `BREAK8_SMOKE=1` |
+| `src/palette.fnl` | Albers color tokens |
+| `src/kin.fnl` | Pure kinematics: `new`, `update` (returns new state), `joints` (derives 15 joint points) |
+| `src/beat.fnl` | 120 BPM clock, PCM kick/snare synthesis, tap rating (`PERFECT/GOOD/OK/MISS`) |
+| `src/body.fnl` | Dancer renderer: skeleton lines, head, cardboard mat, spotlight beams |
+| `src/play.fnl` | Game state: 60/30/10 layout, routine deck, rhythm tracker, score/combo |
+
+## 4. Procedural Skeleton Kinematics
+The dancer's limbs and joints are derived each frame from a body state machine in `src/kin.fnl` using trigonometric projections (all pure functions — state in, state out):
+- **Idle (Breathing):** Gentle sine-wave hip oscillations with vertical balance recovery.
+- **Windmill:** Rotational spin, legs open in wide V-shape, hips rolling on cardboard.
 - **Thomas Flare:** Circular elliptical swing of hips, legs kicking in offset phases, hands alternating ground contacts.
-- **Headspin:** Head fixed on cardboard, torso vertical, legs rotating on Y-axis.
-- **Freeze (Stab):** Torso leaned at 45 degrees, left arm supporting body weight, legs folded.
-- **Crash State:** Fall to the ground with gravity acceleration, disabling input.
+- **Headspin:** Head fixed on cardboard (x=77, y=95), torso vertical, legs rotating.
+- **Freeze (Stab):** Torso leaned 45 degrees, left arm supporting body weight, legs folded.
+- **Crash State:** Fall to the ground with gravity acceleration, input disabled.
 
-## 4. Rhythm and Routine System
-- **Routine Deck (Right):** A card list showing available powermoves. Players use Up/Down arrows to select the active card, triggering transitions.
-- **Beat Tracker (Bottom):** Scrolling notes generated at 120 BPM from right-to-left. Players must hit action keys (Z to spin/torque, X to freeze/stab, or change active routine card) in alignment with the blue target indicator at `x = 40`.
-- **Feedback & Multipliers:** Ratings ("PERFECT", "GOOD", "OK", "MISS") are displayed in real-time. Successful hits on-beat increase the score combo multiplier and restore balance. Misses decay balance towards a `CRASH`.
+## 5. Rhythm and Routine System
+- **Routine Deck (Right):** Card list of powermoves; Up/Down selects the active card and is timing-assessed.
+- **Beat Tracker (Bottom):** Scrolling notes at 120 BPM from right-to-left; hit Z/X/card-change aligned with the cobalt target at `x = 40`.
+- **Feedback & Multipliers:** Ratings displayed in real-time; on-beat hits raise the combo multiplier and restore balance; misses decay balance toward `CRASH` (stability readout: PERFECT → STABLE → FALLING! → DESTROYED).
+
+## 6. Habit Rules (why this stack)
+1. **One command to run:** `love .` — no install, no build step, no dependency tree.
+2. **One vendored dependency:** `fennel.lua` (MIT). The repo is self-contained forever.
+3. **Smoke test:** `BREAK8_SMOKE=1 love .` compiles every `.fnl`, simulates 240 ticks, prints `SMOKE OK`, exits 0.
+4. **New tiny games reuse the same skeleton:** `conf.lua` + `main.lua` + `game.fnl` + `src/`.
+
+## 7. Distribution Notes
+- **Desktop:** `zip` the game folder (minus `.git`); LÖVE wraps it into an executable (`love .` → `.love` file → app bundling per platform).
+- **Web (later):** LÖVE.js exists but is experimental — deferred.
+- **Mobile (later):** love-android community build; not a store-first path. Defold was evaluated and rejected because Fennel there adds friction (no hot reload, forced-return quirks, AOT Makefile layer) — documented in `DOCS/DECISIONS.md` D5.
+- The HaxeFlixel prototype is preserved on the `haxe-flixel` branch as a reference design.
