@@ -89,9 +89,9 @@
 
 (fn rate-tap [be]
   (let [a (abs (accuracy be))]
-    (if (<= a 0.06) "PERFECT"
-        (<= a 0.14) "GOOD"
-        (<= a 0.22) "OK"
+    (if (<= a 0.075) "PERFECT"
+        (<= a 0.155) "GOOD"
+        (<= a 0.24) "OK"
         "MISS")))
 
 {:new new :update update :rate-tap rate-tap

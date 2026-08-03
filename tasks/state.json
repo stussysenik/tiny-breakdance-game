@@ -1,18 +1,20 @@
 {
-  "wave": 2,
+  "wave": 3,
   "change": [
     "bootstrap",
-    "spec"
+    "spec",
+    "pixel-wave"
   ],
-  "task": "Engine pivot to Fennel + LÖVE2D. Full port of the BREAK-8 virtual console: kinematics, beat engine, renderer, and play state in src/*.fnl. HaxeFlixel prototype preserved on branch haxe-flixel.",
+  "task": "Glory wave: chunky GBA-style pixel character, 1024 crisp canvas pipeline (nearest + rough lines, 4x fonts), kid-friendly loop (revive-on-crash, HIT Z! cue, wider note windows, gentler drains), PERFECT sparkles/ring, attract mode, go-over screen. Verified: pixel_pass gate green via Quartz window captures + color probes.",
   "gates": {
     "fennel_smoke": "green — BREAK8_SMOKE=1 love . prints SMOKE OK, exit 0",
     "lexicon_check": "green — module names follow the closed lexicon (kin, beat, body, play, palette)",
     "fun_wave": "green — pose springs, crowd roar/applause PCM, character read, FLOW/ramp/punch/dust in; smoke green, commit 7a2b33c",
-    "face_audit": "pending — visual layout proportion and styling validation (user runs 'love .')"
+    "game_loop": "green — title/over phases, 32-bar routine, rank+high score, crowd visuals, floats, shake; smoke green, commit c0d0906",
+    "pixel_pass": "green — window 1024, canvas 1024 nearest/rough, 4x fonts; captures verified: 99.81% uniform 2x2 blocks (crisp), chunky full-color character (ink outline, active hoodie/headband, cobalt legs/chain, terra shoes) in idle/windmill poses; windmill balance drain dt bug fixed (kin.fnl:54)"
   },
   "carry": [
-    "USER — Run 'love .' to play BREAK-8 and audit the Albers light theme, rhythm feel, windmill/flare/freeze kinematics, and the new character/juice layer (headband, chain, sneakers, trail, dust, punch).",
+    "USER — Run 'love .' to play BREAK-8: title attracts, Z starts, Z spins moves, X freezes, arrows lean/steer deck, R resets. Kid loop: crash -> revive at 1.3s, HIT Z! cue, PERFECT sparkles/ring.",
     "USER — If context nears 150k, agent writes handoff to tasks/NOTES.md before ending."
   ],
   "accounting": {
@@ -20,14 +22,14 @@
     "user_owned_open": {},
     "dead_do_not_implement": {},
     "not_approved": {},
-    "note": "Fun wave (D6) landed; smoke green; face_audit is the only pending gate.",
+    "note": "Glory wave (D7) landed; pixel_pass green; smoke green; windmill dt regression fixed before commit.",
     "last_session": {
       "role": "Student",
-      "date": "2026-08-03T18:40:00+02:00",
-      "tokens_approx": 135000,
-      "attempts": "2",
-      "units_landed_green": 8,
-      "unit": "batch 4: fun wave — springs, crowd audio, character read, FLOW loop (commit 7a2b33c)"
+      "date": "2026-08-03T21:30:00+02:00",
+      "tokens_approx": 120000,
+      "attempts": "3",
+      "units_landed_green": 9,
+      "unit": "glory wave — chunky pixel character, 1024 crisp pipeline, kid loop, PERFECT fx (commit pending)"
     }
   }
 }

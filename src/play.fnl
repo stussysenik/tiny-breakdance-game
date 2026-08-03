@@ -19,7 +19,7 @@
 
 (fn col [c] (love.graphics.setColor (unpack c)))
 (fn col-a [c a] (love.graphics.setColor (. c 1) (. c 2) (. c 3) a))
-(fn txt [str x y] (love.graphics.print str x y))
+(fn txt [str x y] (love.graphics.print str (* x 4) (* y 4)))
 (fn panel [x y w h fill]
   (col fill)
   (love.graphics.rectangle "fill" x y w h)
@@ -67,16 +67,20 @@
             :crowd {:roar 0.0 :app 0.0 :miss 0.0}
             :bar 0
             :used {}
+            :revive 0.0
+            :attract 0.0
+            :ring 0.0
+            :sparkles []
             :last-state "idle"
             :notes []
             :note-speed 0.0
             :rating "READY"
             :rating-color pal.cobalt
             :rating-timer 0.0
-            :f16 (love.graphics.newFont 16)
-            :f8 (love.graphics.newFont 8)
-            :f7 (love.graphics.newFont 7)
-            :f6 (love.graphics.newFont 6)}
+            :f64 (love.graphics.newFont 64)
+            :f32 (love.graphics.newFont 32)
+            :f28 (love.graphics.newFont 28)
+            :f24 (love.graphics.newFont 24)}
         be (beat.new 120.0)]
     (set pl.beat be)
     (set be.on-beat (fn [_] (when (and (= pl.phase "play")
@@ -96,6 +100,22 @@
 
 (fn float-up [pl t x y c]
   (table.insert pl.floats {:t t :x x :y y :c c :life 0.7}))
+
+(fn puff [pl x y vx vy]
+  (table.insert pl.puffs {:x x :y y :vx vx :vy vy :life 0.5}))
+
+(fn dust-at [pl]
+  (let [b pl.bboy]
+    (puff pl (- b.hips.x 12.0) 93.0 (* (- (love.math.random) 0.5) 40.0) (- (* (love.math.random) 50.0)))
+    (puff pl (+ b.hips.x 12.0) 93.0 (* (- (love.math.random) 0.5) 40.0) (- (* (love.math.random) 50.0)))
+    (puff pl b.hips.x 94.0 (* (- (love.math.random) 0.5) 30.0) (- (* (love.math.random) 40.0)))))
+
+(fn sparkle-up [pl x y c]
+  (table.insert pl.sparkles {:x x :y y
+                             :vx (* (- (love.math.random) 0.5) 46.0)
+                             :vy (- (* (love.math.random) 40.0))
+                             :c c
+                             :life 0.45}))
 
 (fn count-used [pl]
   (accumulate [n 0 k _ (pairs pl.used)]
@@ -121,6 +141,20 @@
     (set pl.new-best true)
     (save-best pl)))
 
+(fn ring-up [pl]
+  (set pl.ring 0.3))
+
+(fn revive [pl]
+  (set pl.bboy (kin.new))
+  (set pl.bboy.balance 60.0)
+  (set pl.combo 0)
+  (set pl.perfect-streak 0)
+  (set pl.rating "OUCH!")
+  (set pl.rating-color pal.terra)
+  (set pl.rating-timer 1.0)
+  (set pl.revive 0.0)
+  (dust-at pl))
+
 (fn assess [pl]
   (when (and (= pl.phase "play") (not= pl.bboy.state "crash"))
     (let [rating (beat.rate-tap pl.beat)
@@ -145,6 +179,12 @@
           (set pl.punch (if (= rating "PERFECT") 0.25 0.12))
           (set pl.flash 0.18)
           (set pl.flash-c (if (= rating "PERFECT") pal.active pal.cobalt))
+          (when (= rating "PERFECT")
+            (ring-up pl)
+            (sparkle-up pl j.head.x (- j.head.y 4.0) pal.active)
+            (sparkle-up pl (+ j.head.x 4.0) (+ j.head.y 2.0) pal.cobalt)
+            (sparkle-up pl (- j.head.x 5.0) (+ j.head.y 1.0) pal.cobalt)
+            (sparkle-up pl j.hips.x (- j.hips.y 3.0) pal.active))
           (when (= (% pl.combo 10) 0)
             (beat.play-roar pl.beat)
             (set pl.crowd.roar 1.0))
@@ -162,7 +202,7 @@
             (beat.play-applause pl.beat)
             (set pl.crowd.app 1.0)
             (float-up pl "+50" (+ j.head.x 8.0) (- j.head.y 14.0) pal.terra))
-          (set pl.bboy.balance (min 100.0 (+ pl.bboy.balance 10.0))))))))
+          (set pl.bboy.balance (min 100.0 (+ pl.bboy.balance 12.0))))))))
 
 (fn trigger-miss [pl]
   (when (and (= pl.phase "play") (not= pl.bboy.state "crash"))
@@ -176,9 +216,12 @@
     (set pl.flash 0.12)
     (set pl.flash-c pal.terra)
     (float-up pl "MISS" 96.0 56.0 pal.terra)
-    (set pl.bboy.balance (max 0.0 (- pl.bboy.balance 8.0)))
+    (set pl.bboy.balance (max 0.0 (- pl.bboy.balance 6.0)))
     (when (<= pl.bboy.balance 0.0)
-      (go-over pl false))))
+      (set pl.shake 0.35)
+      (set pl.bboy.state "crash")
+      (set pl.bboy.velocity 0.0)
+      (set pl.crowd.miss 1.0))))
 
 (fn update-notes [pl dt]
   (set pl.notes (icollect [_ x (ipairs pl.notes)]
@@ -187,14 +230,7 @@
                         (do (trigger-miss pl) nil)
                         x)))))
 
-(fn puff [pl x y vx vy]
-  (table.insert pl.puffs {:x x :y y :vx vx :vy vy :life 0.5}))
 
-(fn dust-at [pl]
-  (let [b pl.bboy]
-    (puff pl (- b.hips.x 12.0) 93.0 (* (- (love.math.random) 0.5) 40.0) (- (* (love.math.random) 50.0)))
-    (puff pl (+ b.hips.x 12.0) 93.0 (* (- (love.math.random) 0.5) 40.0) (- (* (love.math.random) 50.0)))
-    (puff pl b.hips.x 94.0 (* (- (love.math.random) 0.5) 30.0) (- (* (love.math.random) 40.0)))))
 
 (fn on-state-change [pl to from]
   (when (or (in? to POWERS)
@@ -221,7 +257,9 @@
   (update-actor pl dt (string.lower (. moves pl.selected)) held)
   (when (= pl.bboy.state "crash")
     (set pl.shake 0.35)
-    (go-over pl false))
+    (set pl.revive (+ pl.revive dt))
+    (when (> pl.revive 1.3)
+      (revive pl)))
   (beat.update pl.beat dt)
   (when (>= pl.beat.count BEATS-TOTAL)
     (go-over pl true))
@@ -237,22 +275,36 @@
     (set pl.rating-timer (- pl.rating-timer dt))
     (when (<= pl.rating-timer 0.0)
       (set pl.rating-color pal.cobalt)
-      (set pl.rating (if (= pl.bboy.state "crash") "CRASHED" "READY"))))
+      (set pl.rating (if (= pl.bboy.state "crash") "OUCH!" "READY"))))
   (when (> pl.punch 0.0)
     (set pl.punch (- pl.punch dt)))
   (when (> pl.flash 0.0)
     (set pl.flash (- pl.flash dt)))
   (when (> pl.shake 0.0)
     (set pl.shake (- pl.shake dt)))
+  (when (> pl.ring 0.0)
+    (set pl.ring (- pl.ring dt)))
   (set pl.flow (max 0.0 (- pl.flow (* dt 6.0))))
   (set pl.crowd.roar (max 0.0 (- pl.crowd.roar (* dt 1.2))))
   (set pl.crowd.app (max 0.0 (- pl.crowd.app (* dt 1.5))))
   (set pl.crowd.miss (max 0.0 (- pl.crowd.miss (* dt 1.5))))
+  (set pl.sparkles (icollect [_ s (ipairs pl.sparkles)]
+                     (let [s {:x (+ s.x (* s.vx dt))
+                              :y (+ s.y (* s.vy dt))
+                              :vx (* s.vx 0.92)
+                              :vy (* s.vy 0.92)
+                              :c s.c
+                              :life (- s.life dt)}]
+                       (when (> s.life 0.0) s))))
   (set pl.floats (icollect [_ f (ipairs pl.floats)]
                    (let [f {:t f.t :x f.x :y (- f.y (* 16.0 dt)) :c f.c :life (- f.life dt)}]
                      (when (> f.life 0.0) f))))
   (if (= pl.phase "title")
-      (update-actor pl dt "idle" held)
+      (do (set pl.attract (+ pl.attract dt))
+          (when (> pl.attract 3.0)
+            (set pl.attract 0.0)
+            (set pl.selected (+ (% pl.selected 5) 1)))
+          (update-actor pl dt "idle" held))
       (= pl.phase "play")
       (update-play pl dt held))
   (update-puffs pl dt))
@@ -269,9 +321,13 @@
   (set pl.punch 0.0)
   (set pl.flash 0.0)
   (set pl.shake 0.0)
+  (set pl.ring 0.0)
+  (set pl.revive 0.0)
+  (set pl.attract 0.0)
   (set pl.trail [])
   (set pl.puffs [])
   (set pl.floats [])
+  (set pl.sparkles [])
   (set pl.crowd {:roar 0.0 :app 0.0 :miss 0.0})
   (set pl.bar 0)
   (set pl.used {})
@@ -294,7 +350,9 @@
   (set pl.trail [])
   (set pl.puffs [])
   (set pl.floats [])
+  (set pl.sparkles [])
   (set pl.crowd {:roar 0.0 :app 0.0 :miss 0.0})
+  (set pl.attract 0.0)
   (set pl.rating "READY")
   (set pl.rating-color pal.cobalt)
   (set pl.rating-timer 0.0)
@@ -327,16 +385,22 @@
   (let [p (/ pl.beat.tick pl.beat.interval)]
     (col pal.cobalt)
     (love.graphics.setLineWidth 1.0)
-    (love.graphics.circle "fill" TARGET-X 12 (+ 4.0 (* p 1.5)))
+    (love.graphics.circle "fill" TARGET-X 12 (+ 5.0 (* p 2.0)))
     (col pal.ink)
-    (love.graphics.circle "line" TARGET-X 12 (+ 4.0 (* p 1.5)))
-    (love.graphics.line TARGET-X 3 TARGET-X 7)
-    (love.graphics.line TARGET-X 17 TARGET-X 21)
+    (love.graphics.circle "line" TARGET-X 12 (+ 5.0 (* p 2.0)))
+    (love.graphics.line TARGET-X 2 TARGET-X 6)
+    (love.graphics.line TARGET-X 18 TARGET-X 22)
+    (var near 999.0)
     (each [_ x (ipairs pl.notes)]
+      (set near (min near (abs (- x TARGET-X))))
       (col pal.terra)
-      (love.graphics.rectangle "fill" (- x 2.0) 7.0 4.0 10.0)
+      (love.graphics.rectangle "fill" (- x 3.0) 6.0 6.0 12.0)
       (col pal.ink)
-      (love.graphics.rectangle "line" (- x 2.0) 7.0 4.0 10.0))))
+      (love.graphics.rectangle "line" (- x 3.0) 6.0 6.0 12.0))
+    (when (< near 60.0)
+      (love.graphics.setFont pl.f24)
+      (col pal.cobalt)
+      (txt "HIT Z!" 26 (+ 0.0 (* (math.sin (* (love.timer.getTime) 12.0)) 2.0))))))
 
 (fn draw-puffs [pl]
   (each [_ p (ipairs pl.puffs)]
@@ -344,10 +408,15 @@
     (love.graphics.circle "fill" p.x p.y (* 1.6 (/ p.life 0.5)))))
 
 (fn draw-floats [pl]
-  (love.graphics.setFont pl.f7)
+  (love.graphics.setFont pl.f28)
   (each [_ f (ipairs pl.floats)]
     (col-a f.c (math.min 1.0 (* (/ f.life 0.7) 2.0)))
     (txt f.t f.x f.y)))
+
+(fn draw-sparkles [pl]
+  (each [_ s (ipairs pl.sparkles)]
+    (col-a s.c (math.min 1.0 (* (/ s.life 0.45) 2.0)))
+    (love.graphics.rectangle "fill" (- s.x 1.0) (- s.y 1.0) 2.0 2.0)))
 
 (fn draw-stage [pl s]
   (let [b pl.bboy
@@ -367,13 +436,22 @@
       (let [p (/ pl.beat.tick pl.beat.interval)]
         (col-a pal.active (* (- 1.0 p) 0.22))
         (love.graphics.circle "line" j.hips.x j.hips.y (+ 13.0 (* p 9.0)))))
+    (when (> pl.ring 0.0)
+      (let [t (- 0.3 pl.ring)]
+        (col-a pal.active (* (- 1.0 (/ pl.ring 0.3)) 0.55))
+        (love.graphics.circle "line" j.hips.x j.hips.y (+ 8.0 (* t 34.0)))))
     (when (> s 1.0)
       (love.graphics.push)
       (love.graphics.translate 77.0 88.0)
       (love.graphics.scale s s)
       (love.graphics.translate -77.0 -88.0))
     (draw-puffs pl)
-    (body.draw j {:flow pl.flow :trail pl.trail})
+    (draw-sparkles pl)
+    (body.draw j {:flow pl.flow
+                  :trail pl.trail
+                  :velocity b.velocity
+                  :state b.state
+                  :phase b.phase})
     (when (> s 1.0)
       (love.graphics.pop))
     (draw-floats pl)
@@ -386,16 +464,16 @@
 (fn draw-debug [pl]
   (let [b pl.bboy]
     (panel 6 148 148 74 pal.paper)
-    (love.graphics.setFont pl.f7)
+    (love.graphics.setFont pl.f28)
     (col pal.ink)
     (txt "KINEMATICS DEBUG" 10 150)
-    (love.graphics.setFont pl.f6)
+    (love.graphics.setFont pl.f24)
     (col pal.muted)
     (txt "STATE" 12 162)
     (txt "VELOCITY" 12 175)
     (txt "BALANCE" 12 188)
     (txt "STABILITY" 12 201)
-    (love.graphics.setFont pl.f7)
+    (love.graphics.setFont pl.f28)
     (col pal.ink)
     (txt (string.upper b.state) 70 161)
     (txt (.. (math.floor b.velocity) "°/s") 70 174)
@@ -403,7 +481,7 @@
     (let [(st sc) (stability b)]
       (col sc)
       (txt st 70 200))
-    (love.graphics.setFont pl.f8)
+    (love.graphics.setFont pl.f32)
     (col pl.rating-color)
     (txt pl.rating 12 214)
     (col pal.ink)
@@ -413,7 +491,7 @@
 
 (fn draw-deck [pl]
   (panel 158 6 92 216 pal.paper)
-  (love.graphics.setFont pl.f7)
+  (love.graphics.setFont pl.f28)
   (col pal.ink)
   (txt "ROUTINE DECK" 162 8)
   (each [i m (ipairs moves)]
@@ -426,13 +504,13 @@
       (col pal.ink)
       (love.graphics.setLineWidth 1.0)
       (love.graphics.rectangle "line" 162 cy 84 18)
-      (love.graphics.setFont pl.f8)
+      (love.graphics.setFont pl.f32)
       (if (= i pl.selected) (col pal.ink) (col pal.muted))
       (txt m 166 (+ cy 3)))))
 
 (fn draw-beat-row [pl]
   (panel 6 226 244 24 pal.paper)
-  (love.graphics.setFont pl.f6)
+  (love.graphics.setFont pl.f24)
   (col pal.muted)
   (txt "FLOW" 12 232)
   (txt "ROUTINE" 12 241)
@@ -454,13 +532,13 @@
 (fn draw-title [pl]
   (col-a pal.paper 0.86)
   (love.graphics.rectangle "fill" 12 18 136 120)
-  (love.graphics.setFont pl.f16)
+  (love.graphics.setFont pl.f64)
   (col pal.ink)
   (txt "BREAK-8" 42 30)
-  (love.graphics.setFont pl.f6)
+  (love.graphics.setFont pl.f24)
   (col pal.muted)
   (txt "BREAKDANCE ENGINE" 62 54)
-  (love.graphics.setFont pl.f7)
+  (love.graphics.setFont pl.f28)
   (col pal.ink)
   (txt "Z TORQUE" 30 72)
   (txt "X FREEZE" 92 72)
@@ -475,13 +553,13 @@
 (fn draw-over [pl]
   (col-a pal.paper 0.8)
   (love.graphics.rectangle "fill" 12 18 136 120)
-  (love.graphics.setFont pl.f8)
+  (love.graphics.setFont pl.f32)
   (col (if pl.completed pal.cobalt pal.terra))
   (txt (if pl.completed "SET COMPLETE" "CRASHED") 42 30)
-  (love.graphics.setFont pl.f16)
+  (love.graphics.setFont pl.f64)
   (col (if (>= pl.score 13000) pal.active pal.ink))
   (txt (rank-of pl) 30 44)
-  (love.graphics.setFont pl.f7)
+  (love.graphics.setFont pl.f28)
   (col pal.ink)
   (txt (.. "SCORE " pl.score) 30 70)
   (txt (.. "COMBO x" pl.top-combo) 30 82)
@@ -508,4 +586,4 @@
         (= pl.phase "over")
         (draw-over pl))))
 
-{:new new :update update :press press :draw draw :reset reset :title title}
+{:new new :update update :press press :draw draw :reset reset :title title :go-over go-over}
