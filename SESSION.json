@@ -26,5 +26,26 @@
     "tool": "write / edit / bash / websearch",
     "rationale": "Crash Bandicoot-inspired doctrine (D6): pose springs in kin, roar/applause PCM in beat, headband/chain/sneakers/trail in body, FLOW meter + note ramp + dust + punch in play. Fixed cond special absence and unbalanced joints fn via paren-depth scan. Gate: BREAK8_SMOKE=1 love . -> SMOKE OK. Commit 7a2b33c.",
     "result_code": 0
+  },
+  {
+    "timestamp": "2026-08-03T19:34:36+02:00",
+    "intent": "Resolve Fennel compilation scope error for float-up",
+    "tool": "multi_replace_file_content / run_command",
+    "rationale": "Move float-up definition before its call inside new to fix Fennel compilation scope error. Run love . --smoke to verify it passes the smoke test successfully.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-08-03T19:40:40+02:00",
+    "intent": "Setup local screen capture testing, resolve secondary compile issues, and compile HTML5 love.js web build",
+    "tool": "multi_replace_file_content / run_command / write_to_file",
+    "rationale": "Fixed reset scope error in play.fnl and band parameter name overshadowing in body.fnl. Wrote capture_love.py to screenshot native GUI output (title_screen.png). Compiled HTML5 bundle to web_build/ via love.js and served locally via python web server on port 8000.",
+    "result_code": 0
+  },
+  {
+    "timestamp": "2026-08-04T00:50:00+02:00",
+    "intent": "Playability Wave: over-lean crash, freeze/powermove speed & balance constraints, visual tilt, infinite routine loop with scaling BPM & decay difficulty",
+    "tool": "multi_replace_file_content / run_command",
+    "rationale": "Add physical constraints to breakdancing (over-leaning limits, speed cap for freezes, balance cap for transitions) to prevent trivial exploits, visual steering feedback, and loop routine infinitely with escalating difficulty so it is playable for 5+ minutes. Verify smoke OK.",
+    "result_code": 0
   }
 ]

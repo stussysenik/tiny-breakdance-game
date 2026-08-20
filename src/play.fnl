@@ -6,6 +6,9 @@
 
 (local moves ["IDLE" "WINDMILL" "FLARE" "HEADSPIN" "FREEZE"])
 (local POWERS ["windmill" "flare" "headspin"])
+(local RIVAL-SCRIPT ["windmill" "flare" "headspin" "idle" "freeze"])
+(local HIT-RATES [nil 0.6 0.75 0.9 0.95])
+(local STYLE-CAP 200.0)
 (local TARGET-X 40.0)
 (local SPAWN-X 220.0)
 (local NOTE-DIST 180.0)
@@ -43,6 +46,55 @@
   (pcall (fn [] (love.filesystem.write "break8-best"
                                        (.. pl.score "\n" pl.top-combo)))))
 
+(fn parse-rivals []
+  (let [(ok s) (pcall love.filesystem.read "break8-rivals")]
+    (if (and ok s)
+        (let [n (tonumber (s:match "(%d+)"))]
+          (if (and n (>= n 0) (<= n 4)) n 0))
+        0)))
+
+(fn save-rivals [pl]
+  (pcall (fn [] (love.filesystem.write "break8-rivals" (tostring pl.rivals)))))
+
+(fn float-up [pl t x y c]
+  (table.insert pl.floats {:t t :x x :y y :c c :life 0.7}))
+
+(fn reset [pl]
+  (set pl.phase "play")
+  (set pl.completed false)
+  (set pl.new-best false)
+  (set pl.score 0)
+  (set pl.combo 0)
+  (set pl.loop-count 1)
+  (set pl.top-combo 0)
+  (set pl.perfect-streak 0)
+  (set pl.flow 0.0)
+  (set pl.punch 0.0)
+  (set pl.flash 0.0)
+  (set pl.shake 0.0)
+  (set pl.ring 0.0)
+  (set pl.revive 0.0)
+  (set pl.attract 0.0)
+  (set pl.trail [])
+  (set pl.puffs [])
+  (set pl.floats [])
+  (set pl.sparkles [])
+  (set pl.crowd {:roar 0.0 :app 0.0 :miss 0.0})
+  (set pl.bar 0)
+  (set pl.used {})
+  (set pl.last-state "idle")
+  (set pl.notes [])
+  (set pl.battle nil)
+  (set pl.battle-result nil)
+  (set pl.selected 1)
+  (set pl.bboy (kin.new))
+  (set pl.beat.tick 0.0)
+  (set pl.beat.count 0)
+  (set pl.rating "READY")
+  (set pl.rating-color pal.cobalt)
+  (set pl.rating-timer 0.0)
+  pl)
+
 (fn new []
   (let [best (parse-best)
         pl {:bboy (kin.new)
@@ -51,6 +103,9 @@
             :new-best false
             :best best.score
             :best-combo best.combo
+            :rivals (parse-rivals)
+            :battle nil
+            :battle-result nil
             :selected 1
             :score 0
             :combo 0
@@ -58,6 +113,7 @@
             :perfect-streak 0
             :flow 0.0
             :punch 0.0
+            :loop-count 1
             :trail []
             :puffs []
             :floats []
@@ -83,12 +139,21 @@
             :f24 (love.graphics.newFont 24)}
         be (beat.new 120.0)]
     (set pl.beat be)
-    (set be.on-beat (fn [_] (when (and (= pl.phase "play")
+    (set be.on-beat (fn [_] (when (and (or (= pl.phase "play") (= pl.phase "battle"))
                                        (not= pl.bboy.state "crash"))
                               (table.insert pl.notes SPAWN-X)
                               (when (and (> pl.combo 0) (= (% pl.combo 10) 0))
                                 (beat.play-roar be)
-                                (table.insert pl.notes SPAWN-X)))))
+                                (table.insert pl.notes SPAWN-X)))
+                          (when (= pl.phase "battle")
+                            (let [b pl.battle]
+                              (when (and (not= b.rival.state "crash")
+                                         (not= b.rival.state "idle")
+                                         (< (love.math.random) (. HIT-RATES b.opp)))
+                                (set b.rival-style (+ b.rival-style 8.0))
+                                (let [j (kin.joints b.rival)]
+                                  (float-up pl "+8" (+ j.head.x 8.0) (- j.head.y 6.0)
+                                            pal.terra)))))))
     (set pl.note-speed (/ NOTE-DIST be.interval))
     pl))
 
@@ -97,9 +162,6 @@
       (> b.balance 75) (values "PERFECT" pal.ink)
       (> b.balance 40) (values "STABLE" pal.ink)
       (values "FALLING!" pal.terra)))
-
-(fn float-up [pl t x y c]
-  (table.insert pl.floats {:t t :x x :y y :c c :life 0.7}))
 
 (fn puff [pl x y vx vy]
   (table.insert pl.puffs {:x x :y y :vx vx :vy vy :life 0.5}))
@@ -156,7 +218,8 @@
   (dust-at pl))
 
 (fn assess [pl]
-  (when (and (= pl.phase "play") (not= pl.bboy.state "crash"))
+  (when (and (or (= pl.phase "play") (= pl.phase "battle"))
+             (not= pl.bboy.state "crash"))
     (let [rating (beat.rate-tap pl.beat)
           j (kin.joints pl.bboy)]
       (when (or (= rating "PERFECT") (= rating "GOOD") (= rating "OK"))
@@ -176,6 +239,9 @@
             (float-up pl (.. "+" (* pts pl.combo)) (+ j.head.x 8.0) (- j.head.y 6.0)
                       (if (= rating "PERFECT") pal.active pal.cobalt)))
           (set pl.flow (min 100.0 (+ pl.flow (if (= rating "PERFECT") 15.0 8.0))))
+          (when (= pl.phase "battle")
+            (set pl.battle.style (+ pl.battle.style
+                                    (if (= rating "PERFECT") 10.0 (= rating "GOOD") 6.0 3.0))))
           (set pl.punch (if (= rating "PERFECT") 0.25 0.12))
           (set pl.flash 0.18)
           (set pl.flash-c (if (= rating "PERFECT") pal.active pal.cobalt))
@@ -205,7 +271,8 @@
           (set pl.bboy.balance (min 100.0 (+ pl.bboy.balance 12.0))))))))
 
 (fn trigger-miss [pl]
-  (when (and (= pl.phase "play") (not= pl.bboy.state "crash"))
+  (when (and (or (= pl.phase "play") (= pl.phase "battle"))
+             (not= pl.bboy.state "crash"))
     (set pl.combo 0)
     (set pl.perfect-streak 0)
     (set pl.flow (max 0.0 (- pl.flow 30.0)))
@@ -246,23 +313,95 @@
                            :life (- p.life dt)}]
                     (when (> p.life 0.0) p)))))
 
-(fn update-actor [pl dt target held]
-  (set pl.bboy (kin.update pl.bboy dt target held.z held.x held.dir))
+(fn update-actor [pl dt target held diff-mult]
+  (set pl.bboy (kin.update pl.bboy dt target held.z held.x held.dir diff-mult))
   (when (not= pl.bboy.state pl.last-state)
     (on-state-change pl pl.bboy.state pl.last-state)
     (tset pl.used pl.bboy.state true)
     (set pl.last-state pl.bboy.state)))
 
 (fn update-play [pl dt held]
-  (update-actor pl dt (string.lower (. moves pl.selected)) held)
+  (let [diff-mult (+ 1.0 (* (- (or pl.loop-count 1) 1) 0.20))]
+    (update-actor pl dt (string.lower (. moves pl.selected)) held diff-mult)
+    (when (= pl.bboy.state "crash")
+      (set pl.shake 0.35)
+      (set pl.revive (+ pl.revive dt))
+      (when (> pl.revive 1.3)
+        (revive pl)))
+    (beat.update pl.beat dt)
+    (when (>= pl.beat.count BEATS-TOTAL)
+      ;; Infinite routine loop wrap-around
+      (set pl.loop-count (+ (or pl.loop-count 1) 1))
+      (set pl.beat.count 0)
+      (set pl.beat.tick 0.0)
+      (let [new-bpm (+ 120.0 (* (- pl.loop-count 1) 8.0))]
+        (set pl.beat.bpm new-bpm)
+        (set pl.beat.interval (/ 60.0 new-bpm))
+        (set pl.note-speed (/ NOTE-DIST pl.beat.interval)))
+      (float-up pl (.. "LOOP " pl.loop-count "!") 77.0 40.0 pal.active)
+      (beat.play-roar pl.beat)
+      (set pl.crowd.roar 1.0))
+    (set pl.bar (min BARS (+ (floor (/ (- pl.beat.count 1) 4)) 1)))
+    (let [j (kin.joints pl.bboy)]
+      (when (> pl.flow 50.0)
+        (table.insert pl.trail {:x j.head.x :y j.head.y})
+        (when (> (length pl.trail) 6) (table.remove pl.trail 1))))
+    (update-notes pl dt)))
+
+(fn start-battle [pl]
+  (reset pl)
+  (set pl.phase "battle")
+  (let [r (kin.new)]
+    (set r.x 115.0)
+    (set pl.battle {:round 1 :won 0 :style 0.0 :rival-style 0.0
+                    :opp (min 4 (+ pl.rivals 1)) :rival r})))
+
+(fn battle-over [pl win]
+  (set pl.phase "over")
+  (set pl.completed win)
+  (set pl.notes [])
+  (set pl.rating (if win "RIVAL DEFEATED" "RIVAL WINS"))
+  (set pl.rating-color (if win pal.active pal.terra))
+  (set pl.crowd.app (if win 1.0 0.0))
+  (set pl.crowd.miss (if win 0.0 1.0))
+  (set pl.battle-result {:win win :rounds pl.battle.won})
+  (when win
+    (set pl.score (+ pl.score 5000))
+    (when (> pl.battle.opp pl.rivals)
+      (set pl.rivals pl.battle.opp)
+      (save-rivals pl))
+    (when (> pl.score pl.best)
+      (set pl.best pl.score)
+      (set pl.best-combo pl.top-combo)
+      (set pl.new-best true)
+      (save-best pl))))
+
+(fn round-end [pl]
+  (when (> pl.battle.style pl.battle.rival-style)
+    (set pl.battle.won (+ pl.battle.won 1)))
+  (if (>= pl.battle.round 3)
+      (battle-over pl (>= pl.battle.won 2))
+      (do (set pl.battle.round (+ pl.battle.round 1))
+          (set pl.battle.style 0.0)
+          (set pl.battle.rival-style 0.0)
+          (set pl.notes []))))
+
+(fn update-battle [pl dt held]
+  (update-actor pl dt (string.lower (. moves pl.selected)) held 1.0)
   (when (= pl.bboy.state "crash")
     (set pl.shake 0.35)
     (set pl.revive (+ pl.revive dt))
     (when (> pl.revive 1.3)
       (revive pl)))
+  (let [b pl.battle
+        bar (+ (floor (/ (- pl.beat.count 1) 4)) 1)
+        target (. RIVAL-SCRIPT (+ (% bar 5) 1))]
+    (set b.rival (kin.update b.rival dt target true false 1 1.0))
+    (set b.style (max 0.0 (- b.style (* dt 2.5))))
+    (set b.rival-style (max 0.0 (- b.rival-style (* dt 2.5)))))
   (beat.update pl.beat dt)
-  (when (>= pl.beat.count BEATS-TOTAL)
-    (go-over pl true))
+  (when (>= pl.beat.count (* 32 pl.battle.round))
+    (round-end pl))
   (set pl.bar (min BARS (+ (floor (/ (- pl.beat.count 1) 4)) 1)))
   (let [j (kin.joints pl.bboy)]
     (when (> pl.flow 50.0)
@@ -304,43 +443,12 @@
           (when (> pl.attract 3.0)
             (set pl.attract 0.0)
             (set pl.selected (+ (% pl.selected 5) 1)))
-          (update-actor pl dt "idle" held))
+          (update-actor pl dt "idle" held 1.0))
       (= pl.phase "play")
-      (update-play pl dt held))
+      (update-play pl dt held)
+      (= pl.phase "battle")
+      (update-battle pl dt held))
   (update-puffs pl dt))
-
-(fn reset [pl]
-  (set pl.phase "play")
-  (set pl.completed false)
-  (set pl.new-best false)
-  (set pl.score 0)
-  (set pl.combo 0)
-  (set pl.top-combo 0)
-  (set pl.perfect-streak 0)
-  (set pl.flow 0.0)
-  (set pl.punch 0.0)
-  (set pl.flash 0.0)
-  (set pl.shake 0.0)
-  (set pl.ring 0.0)
-  (set pl.revive 0.0)
-  (set pl.attract 0.0)
-  (set pl.trail [])
-  (set pl.puffs [])
-  (set pl.floats [])
-  (set pl.sparkles [])
-  (set pl.crowd {:roar 0.0 :app 0.0 :miss 0.0})
-  (set pl.bar 0)
-  (set pl.used {})
-  (set pl.last-state "idle")
-  (set pl.notes [])
-  (set pl.selected 1)
-  (set pl.bboy (kin.new))
-  (set pl.beat.tick 0.0)
-  (set pl.beat.count 0)
-  (set pl.rating "READY")
-  (set pl.rating-color pal.cobalt)
-  (set pl.rating-timer 0.0)
-  pl)
 
 (fn title [pl]
   (set pl.phase "title")
@@ -356,6 +464,8 @@
   (set pl.rating "READY")
   (set pl.rating-color pal.cobalt)
   (set pl.rating-timer 0.0)
+  (set pl.battle nil)
+  (set pl.battle-result nil)
   (set pl.beat.tick 0.0)
   (set pl.beat.count 0)
   pl)
@@ -364,10 +474,15 @@
   (if (= key "escape")
       (love.event.quit)
       (= pl.phase "title")
-      (when (or (= key "z") (= key "x")) (reset pl))
+      (if (= key "z")
+          (reset pl)
+          (= key "x")
+          (start-battle pl))
+      (= pl.phase "battle")
+      (when (= key "r") (title pl))
       (= pl.phase "over")
       (if (or (= key "z") (= key "x"))
-          (reset pl)
+          (if pl.battle-result (start-battle pl) (reset pl))
           (= key "r")
           (title pl))
       (= key "r")
@@ -432,7 +547,7 @@
                  :app pl.crowd.app
                  :miss pl.crowd.miss
                  :hype pl.flow})
-    (when (= pl.phase "play")
+    (when (or (= pl.phase "play") (= pl.phase "battle"))
       (let [p (/ pl.beat.tick pl.beat.interval)]
         (col-a pal.active (* (- 1.0 p) 0.22))
         (love.graphics.circle "line" j.hips.x j.hips.y (+ 13.0 (* p 9.0)))))
@@ -452,9 +567,26 @@
                   :velocity b.velocity
                   :state b.state
                   :phase b.phase})
+    (when pl.battle
+      (let [r pl.battle.rival]
+        (body.draw (kin.joints r) {:velocity r.velocity
+                                   :state r.state
+                                   :phase r.phase
+                                   :hood pal.terra
+                                   :band pal.ink
+                                   :legs pal.ink})))
     (when (> s 1.0)
       (love.graphics.pop))
     (draw-floats pl)
+    (when pl.battle
+      (col pal.card)
+      (love.graphics.rectangle "fill" 14 133 60 3)
+      (col pal.active)
+      (love.graphics.rectangle "fill" 14 133 (* (min 1.0 (/ pl.battle.style STYLE-CAP)) 60) 3)
+      (col pal.card)
+      (love.graphics.rectangle "fill" 80 133 60 3)
+      (col pal.terra)
+      (love.graphics.rectangle "fill" 80 133 (* (min 1.0 (/ pl.battle.rival-style STYLE-CAP)) 60) 3))
     (when (> pl.flash 0.0)
       (col-a pl.flash-c (* pl.flash 0.35))
       (love.graphics.rectangle "fill" 12 18 136 120))
@@ -513,21 +645,29 @@
   (love.graphics.setFont pl.f24)
   (col pal.muted)
   (txt "FLOW" 12 232)
-  (txt "ROUTINE" 12 241)
-  (txt (.. pl.bar "/" BARS) 150 241)
   (col pal.card)
   (love.graphics.rectangle "fill" 42 234 100 6)
   (col pal.active)
   (love.graphics.rectangle "fill" 42 234 (* pl.flow 1.0) 6)
-  (col pal.card)
-  (love.graphics.rectangle "fill" 42 242 100 5)
-  (col pal.cobalt)
-  (love.graphics.rectangle "fill" 42 242 (* (/ pl.bar BARS) 100.0) 5)
+  (if pl.battle
+      (do (col pal.muted)
+          (txt (.. "ROUND " pl.battle.round "/3") 12 241)
+          (col pal.terra)
+          (txt (if (> pl.battle.opp 3) "ACE" (.. "RIVAL " pl.battle.opp)) 150 241))
+      (do (col (if (> (or pl.loop-count 1) 1) pal.active pal.muted))
+          (txt (if (> (or pl.loop-count 1) 1) (.. "LOOP " pl.loop-count) "ROUTINE") 12 241)
+          (txt (.. pl.bar "/" BARS) 150 241)
+          (col pal.card)
+          (love.graphics.rectangle "fill" 42 242 100 5)
+          (col pal.cobalt)
+          (love.graphics.rectangle "fill" 42 242 (* (/ pl.bar BARS) 100.0) 5)))
   (col pal.ink)
   (love.graphics.setLineWidth 1.0)
   (love.graphics.rectangle "line" 42 234 100 6)
-  (love.graphics.rectangle "line" 42 242 100 5)
-  (when (= pl.phase "play") (draw-notes pl)))
+  (when (not pl.battle)
+    (love.graphics.rectangle "line" 42 242 100 5))
+  (when (or (= pl.phase "play") (= pl.phase "battle"))
+    (draw-notes pl)))
 
 (fn draw-title [pl]
   (col-a pal.paper 0.86)
@@ -544,7 +684,13 @@
   (txt "X FREEZE" 92 72)
   (txt "UP/DOWN DECK" 30 84)
   (txt "LEFT/RIGHT LEAN" 30 96)
-  (txt "R RESET" 30 108)
+  (txt "X RIVAL" 30 108)
+  (for [i 1 4]
+    (let [sx (+ 112 (* (- i 1) 12))]
+      (col (if (< i pl.rivals) pal.active
+               (= i pl.rivals) pal.cobalt
+               pal.muted))
+      (love.graphics.rectangle "fill" sx 108 6 6)))
   (txt (.. "BEST " pl.best) 30 120)
   (when (blink?)
     (col pal.cobalt)
@@ -554,15 +700,16 @@
   (col-a pal.paper 0.8)
   (love.graphics.rectangle "fill" 12 18 136 120)
   (love.graphics.setFont pl.f32)
-  (col (if pl.completed pal.cobalt pal.terra))
-  (txt (if pl.completed "SET COMPLETE" "CRASHED") 42 30)
+  (let [won (or pl.completed (> (or pl.loop-count 1) 1))]
+    (col (if won pal.cobalt pal.terra))
+    (txt (if won "SET COMPLETE" "CRASHED") 42 30))
   (love.graphics.setFont pl.f64)
   (col (if (>= pl.score 13000) pal.active pal.ink))
   (txt (rank-of pl) 30 44)
   (love.graphics.setFont pl.f28)
   (col pal.ink)
   (txt (.. "SCORE " pl.score) 30 70)
-  (txt (.. "COMBO x" pl.top-combo) 30 82)
+  (txt (.. "COMBO x" pl.top-combo "  L" (or pl.loop-count 1)) 30 82)
   (txt (.. "MOVES " (count-used pl)) 30 94)
   (when pl.new-best
     (col pal.active)

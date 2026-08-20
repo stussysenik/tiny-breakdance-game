@@ -13,31 +13,59 @@
    :torso-angle -90.0
    :balance 100.0
    :phase 0.0
+   :x 77.0
    :hips {:x 77.0 :y 70.0}
    :dt (/ 1 60)
-   :pose nil})
+   :pose nil
+   :lean-time 0.0
+   :dir 0})
 
-(fn update [b dt target z? x? dir]
+(fn update [b dt target z? x? dir difficulty-mult]
+  (local x (or b.x 77.0))
   (local b {:state b.state
             :velocity b.velocity
             :torso-angle b.torso-angle
             :balance b.balance
             :phase b.phase
             :pose b.pose
-            :hips {:x b.hips.x :y b.hips.y}})
+            :x x
+            :hips {:x b.hips.x :y b.hips.y}
+            :lean-time (or b.lean-time 0.0)
+            :dir dir})
+  (local dm (or difficulty-mult 1.0))
   (set b.dt dt)
   (set b.phase (+ b.phase dt))
   (when (not= b.state "crash")
-    (if (and x? (not= b.state "freeze"))
-        (do (set b.state "freeze")
-            (set b.velocity (* b.velocity 0.3)))
-        (and (not x?) (= b.state "freeze"))
-        (set b.state "idle")
-        (and (not= b.state "freeze") (not= b.state target))
-        (set b.state target)))
+    ;; Over-leaning check
+    (let [is-active (not= b.state "idle")]
+      (if (and is-active (not= dir 0))
+          (set b.lean-time (+ b.lean-time dt))
+          (set b.lean-time (max 0.0 (- b.lean-time (* dt 2.0)))))
+      (if (and is-active (> b.lean-time 1.0))
+          (do (set b.state "crash")
+              (set b.velocity 0.0)
+              (set b.balance 0.0))
+          ;; Normal state transitions with constraints
+          (let [in-power? (fn [s] (or (= s "windmill") (= s "flare") (= s "headspin")))
+                current b.state]
+            (if (and x? (not= current "freeze"))
+                (if (and (in-power? current) (> b.velocity 180.0))
+                    (do (set b.state "crash")
+                        (set b.velocity 0.0)
+                        (set b.balance 0.0))
+                    (do (set b.state "freeze")
+                        (set b.velocity (* b.velocity 0.3))))
+                (and (not x?) (= current "freeze"))
+                (set b.state "idle")
+                (and (not= current "freeze") (not= current target))
+                (if (and (in-power? current) (in-power? target) (< b.balance 40.0))
+                    (do (set b.state "crash")
+                        (set b.velocity 0.0)
+                        (set b.balance 0.0))
+                    (set b.state target)))))))
   (match b.state
     "idle"
-    (do (set b.hips {:x 77.0 :y (+ 75.0 (* (sin (* b.phase 4.0)) 1.5))})
+    (do (set b.hips {:x x :y (+ 75.0 (* (sin (* b.phase 4.0)) 1.5))})
         (set b.torso-angle (+ -90.0 (* (sin (* b.phase 2.0)) 2.0)))
         (set b.velocity 0.0)
         (set b.balance (min 100.0 (+ b.balance (* dt 50.0)))))
@@ -47,11 +75,11 @@
         (set b.velocity (min 600.0 (max 80.0 b.velocity)))
         (set b.torso-angle (+ b.torso-angle (* b.velocity dt)))
         (let [r (rad b.torso-angle)]
-          (set b.hips {:x (+ 77.0 (* (sin r) 10.0))
+          (set b.hips {:x (+ x (* (sin r) 10.0))
                        :y (+ 88.0 (* (abs (cos r)) 6.0))})
           (if (not= dir 0)
               (set b.balance (+ b.balance (* dt 30.0)))
-              (set b.balance (- b.balance (* (abs (sin r)) 10.0 dt))))
+              (set b.balance (- b.balance (* (abs (sin r)) 10.0 dt dm))))
           (set b.balance (min 100.0 b.balance))
           (when (<= b.balance 0.0)
             (set b.balance 0.0)
@@ -63,9 +91,9 @@
         (set b.velocity (min 450.0 (max 100.0 b.velocity)))
         (set b.torso-angle (+ b.torso-angle (* b.velocity dt)))
         (let [r (rad b.torso-angle)]
-          (set b.hips {:x (+ 77.0 (* (cos r) 16.0))
+          (set b.hips {:x (+ x (* (cos r) 16.0))
                        :y (+ 76.0 (* (sin r) 8.0))})
-          (set b.balance (- b.balance (* dt 7.0)))
+          (set b.balance (- b.balance (* dt 7.0 dm)))
           (when (not= dir 0)
             (set b.balance (min 100.0 (+ b.balance (* dt 25.0)))))
           (when (<= b.balance 0.0)
@@ -77,9 +105,9 @@
              (set b.velocity (- b.velocity (* 100.0 dt))))
         (set b.velocity (min 800.0 (max 150.0 b.velocity)))
         (set b.torso-angle (+ b.torso-angle (* b.velocity dt)))
-        (set b.hips {:x (+ 77.0 (* (sin (* b.phase 10.0)) (- 1.0 (/ b.balance 100.0)) 8.0))
+        (set b.hips {:x (+ x (* (sin (* b.phase 10.0)) (- 1.0 (/ b.balance 100.0)) 8.0))
                      :y 66.0})
-        (set b.balance (- b.balance (* dt 14.0)))
+        (set b.balance (- b.balance (* dt 14.0 dm)))
         (when (not= dir 0)
           (set b.balance (min 100.0 (+ b.balance (* dt 45.0)))))
         (when (<= b.balance 0.0)
@@ -88,10 +116,10 @@
           (set b.velocity 0.0)))
     "freeze"
     (do (set b.velocity (max 0.0 (- b.velocity (* 400.0 dt))))
-        (set b.hips {:x 77.0 :y 80.0})
+        (set b.hips {:x x :y 80.0})
         (set b.torso-angle -135.0)
         (if (= dir 0)
-            (set b.balance (- b.balance (* dt 20.0)))
+            (set b.balance (- b.balance (* dt 20.0 dm)))
             (set b.balance (min 100.0 (+ b.balance (* dt 50.0)))))
         (when (<= b.balance 0.0)
           (set b.balance 0.0)
@@ -172,7 +200,7 @@
 (fn freeze-limbs [c]
   (let [leg-l (+ c.r math.pi -0.4)
         leg-r (+ c.r math.pi 0.8)
-        lhx (- 77.0 8.0)
+        lhx (- c.lhx 8.0)
         lkx (+ c.lhx (* (cos leg-l) 8.0)) lky (+ c.lhy (* (sin leg-l) 8.0))
         rkx (+ c.rhx (* (cos leg-r) 8.0)) rky (+ c.rhy (* (sin leg-r) 8.0))
         rex (+ c.rsx 4.0) rey (- c.rsy 6.0)]
@@ -212,15 +240,17 @@
     pose))
 
 (fn joints [b]
-  (let [r (rad b.torso-angle)
+  (let [x (or b.x 77.0)
+        visual-angle (+ b.torso-angle (* (or b.dir 0) 8.0))
+        r (rad visual-angle)
         cr (cos r) sr (sin r)
         so (+ r HALF-PI)
         spn (= b.state "headspin")
-        hx (if spn (- 77.0 (* cr (+ L-HEAD L-TORSO))) b.hips.x)
+        hx (if spn (- x (* cr (+ L-HEAD L-TORSO))) b.hips.x)
         hy (if spn (- 95.0 (* sr (+ L-HEAD L-TORSO))) b.hips.y)
-        nx (if spn (- 77.0 (* cr L-HEAD)) (+ hx (* cr L-TORSO)))
+        nx (if spn (- x (* cr L-HEAD)) (+ hx (* cr L-TORSO)))
         ny (if spn (- 95.0 (* sr L-HEAD)) (+ hy (* sr L-TORSO)))
-        hdx (if spn 77.0 (+ nx (* cr L-HEAD)))
+        hdx (if spn x (+ nx (* cr L-HEAD)))
         hdy (if spn 95.0 (+ ny (* sr L-HEAD)))
         lsx (+ nx (* (cos so) 4.0)) lsy (+ ny (* (sin so) 4.0))
         rsx (- nx (* (cos so) 4.0)) rsy (- ny (* (sin so) 4.0))
